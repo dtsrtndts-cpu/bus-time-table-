@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>महाराष्ट्र राज्य मार्ग परिवहन महामंडळ रत्नागिरी विभाग</title>
+<style>
+*{box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif;}
+body{margin:0;background:#F2F4F7;padding:10px;color:#1F2937;}
+#welcomePage{min-height:95vh;display:flex;align-items:center;justify-content:center;}
+.welcome-card{background:#fff;padding:35px 22px;border:1px solid #D9DEE7;border-top:5px solid #1E3A5F;border-radius:16px;box-shadow:0 6px 20px rgba(30,58,95,.12);text-align:center;width:100%;max-width:500px;}
+.welcome-card h1{font-size:38px;margin:0;}
+.welcome-card h2{color:#1E3A5F;margin:12px 0;font-size:22px;line-height:1.45;}
+.welcome-card p{font-weight:bold;color:#374151;margin:14px 0 6px;font-size:17px;}
+.enter-btn{display:block;width:100%;padding:16px;margin-top:20px;border:none;border-radius:10px;background:#1E3A5F;color:#fff;font-weight:bold;font-size:16px;cursor:pointer;}
+#portalPage{display:none;max-width:700px;margin:auto;}
+.welcome{background:#fff;padding:18px 15px;border:1px solid #D9DEE7;border-top:5px solid #1E3A5F;border-radius:14px;text-align:center;margin-bottom:12px;}
+.welcome h2{color:#1E3A5F;margin:5px 0;font-size:20px;line-height:1.4;}
+.welcome p{color:#374151;margin:6px 0 0;font-weight:bold;}
+.search-card{background:#fff;padding:18px;border:1px solid #D9DEE7;border-radius:14px;}
+label{font-weight:bold;color:#1E3A5F;display:block;margin:12px 0 6px;}
+.search-box{width:100%;padding:14px;font-size:16px;border:1px solid #CBD5E1;border-radius:10px;outline:none;}
+.swap-btn{width:100%;padding:10px;margin-top:12px;border:1px solid #1E3A5F;background:#fff;color:#1E3A5F;border-radius:10px;font-weight:bold;cursor:pointer;}
+.search-btn{width:100%;padding:15px;margin-top:14px;border:none;background:#1E3A5F;color:#fff;border-radius:10px;font-weight:bold;font-size:16px;cursor:pointer;}
+.bus-card{background:#fff;border:1px solid #D9DEE7;border-left:5px solid #1E3A5F;border-radius:12px;padding:15px;margin-top:12px;}
+.route{font-size:18px;font-weight:bold;color:#1E3A5F;}
+.time{font-size:22px;font-weight:bold;margin:8px 0;}
+.detail{color:#374151;font-size:14px;line-height:1.6;}
+.loading{text-align:center;padding:20px;font-weight:bold;color:#1E3A5F;}
+</style>
+</head>
+<body>
+<div id="welcomePage">
+  <div class="welcome-card">
+    <h1>🙏</h1>
+    <h2>महाराष्ट्र राज्य मार्ग परिवहन महामंडळ रत्नागिरी विभाग</h2>
+    <p>आपले स्वागत आहे</p>
+    <button class="enter-btn" onclick="openPortal()">बस वेळापत्रक पाहण्यासाठी येथे क्लिक करा</button>
+  </div>
+</div>
+
+<div id="portalPage">
+  <div class="welcome">
+    <h2>महाराष्ट्र राज्य मार्ग परिवहन महामंडळ रत्नागिरी विभाग</h2>
+    <p>बस वेळापत्रक</p>
+  </div>
+  <div class="search-card">
+    <label>Starting From</label>
+    <input id="fromBox" class="search-box" list="placeList" placeholder="उदा. Ratnagiri">
+    <button class="swap-btn" onclick="swapPlace()">⇅ Swap</button>
+    <label>Destination</label>
+    <input id="toBox" class="search-box" list="placeList" placeholder="उदा. Kolhapur">
+    <datalist id="placeList"></datalist>
+    <button class="search-btn" onclick="searchBus()">🔍 Search</button>
+  </div>
+  <div id="output"><div class="loading">Data Load Hotoy... Thamba...</div></div>
+</div>
+
+<script>
+var SHEET_ID="1WL62sREpmZGrpWQCOihbyHzrwsPG6yZx";
+var DEPOTS=["DPL","KHD","CPN","GHR","DRK","RTN","LNJ","RJP","MNGD"];
+var ALL=[];
+function openPortal(){
+  document.getElementById('welcomePage').style.display='none';
+  document.getElementById('portalPage').style.display='block';
+  loadAll();
+}
+function parseCSV(text){
+  var rows=[],row=[],cur='',q=false;
+  for(var i=0;i<text.length;i++){
+    var c=text[i];
+    if(q){ if(c=='"'){ if(text[i+1]=='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else if(c=='"') q=true;
+    else if(c==','){row.push(cur);cur='';}
+    else if(c=='\n'){row.push(cur);rows.push(row);row=[];cur='';}
+    else if(c!='\r') cur+=c;
+  }
+  if(cur||row.length){row.push(cur);rows.push(row);}
+  return rows;
+}
+async function loadAll(){
+  ALL=[];
+  for(var d of DEPOTS){
+    try{
+      var url="https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/gviz/tq?tqx=out:csv&sheet="+d;
+      var res=await fetch(url); var text=await res.text();
+      parseCSV(text).forEach(function(r){
+        var from=(r[1]||'').trim(), to=(r[2]||'').trim();
+        if(!from||!to||from=='From'||from=='Name Of the Route') return;
+        ALL.push({from:from,to:to,km:(r[4]||'').trim(),type:(r[5]||'').trim(),time:(r[6]||'').trim(),depot:d});
+      });
+    }catch(e){}
+  }
+  var places=[...new Set(ALL.flatMap(x=>[x.from,x.to]))].sort();
+  document.getElementById('placeList').innerHTML=places.map(p=>'<option value="'+p+'">').join('');
+  document.getElementById('output').innerHTML="<div class='loading'>"+ALL.length+" Trips Load Zale. Starting From aani Destination Takun Search Kara.</div>";
+}
+function swapPlace(){
+  var a=document.getElementById('fromBox').value;
+  document.getElementById('fromBox').value=document.getElementById('toBox').value;
+  document.getElementById('toBox').value=a;
+}
+function searchBus(){
+  var f=document.getElementById('fromBox').value.trim().toLowerCase();
+  var t=document.getElementById('toBox').value.trim().toLowerCase();
+  var result=ALL.filter(x=>(!f||x.from.toLowerCase().includes(f))&&(!t||x.to.toLowerCase().includes(t)));
+  result.sort((a,b)=>parseFloat(a.time)-parseFloat(b.time));
+  if(!result.length){document.getElementById('output').innerHTML="<div class='loading'>Ya Route var Bus Sapadli Nahi</div>";return;}
+  document.getElementById('output').innerHTML=result.map(x=>
+    "<div class='bus-card'><div class='route'>"+x.from+" → "+x.to+"</div>"+
+    "<div class='time'>🕐 "+x.time+"</div>"+
+    "<div class='detail'>Type: <b>"+x.type+"</b><br>K.M: "+x.km+"<br>Depot: "+x.depot+"</div></div>"
+  ).join('');
+}
+</script>
+</body>
+</html>
